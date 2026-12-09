@@ -98,6 +98,10 @@ function AwaleScreen:buildLayout()
             { text = self:_diffLabel(),      callback = function() self:openDifficultyMenu() end },
             { text = self:_playersLabel(),   callback = function() self:openPlayersMenu() end },
         }
+        -- Only on the human's turn against the AI, right after "New game".
+        if self:canSuggest() then
+            table.insert(items, 2, { text = _("Suggest a move"), callback = function() self:onSuggest() end })
+        end
         -- The side choice only means something against the AI.
         if self:_players() == 1 then
             items[#items + 1] = { text = self:_sideLabel(),
@@ -124,6 +128,7 @@ function AwaleScreen:buildLayout()
         max_width   = budget_w,
         max_height  = budget_h,
         labels      = self:_storeLabels(),
+        suggestion  = self.suggestion,
         playable    = function() return self:_playablePits() end,
         onPitAction = function(pit) self:onPitTap(pit) end,
     }
@@ -167,10 +172,15 @@ function AwaleScreen:_isAITurn()
         and self.board.turn ~= self:_humanSide()
 end
 
--- Pits drawn with a bold frame: the legal moves, on a human's turn only.
+-- Pits drawn with a bold frame: the legal moves, on a human's turn only;
+-- the suggested pit alone while a suggestion is shown.
 function AwaleScreen:_playablePits()
     local set = {}
     if self:_isAITurn() or self.ai_pending then return set end
+    if self.suggestion then
+        set[self.suggestion] = true
+        return set
+    end
     for _, m in ipairs(self.board:legalMoves()) do set[m] = true end
     return set
 end
@@ -207,6 +217,7 @@ function AwaleScreen:onPitTap(pit)
         self:updateStatus(_("Your opponent has no seeds: play a move that gives them some."))
         return
     end
+    self:clearSuggestion()
     self:_afterMove(board:play(pit))
 end
 
@@ -239,6 +250,8 @@ end
 -- it is the player's turn again.
 function AwaleScreen:onUndo()
     if self.ai_pending then return end
+    self:cancelScheduled()  -- a suggestion still being worked out
+    self:clearSuggestion()
     local board = self.board
     if not board:canUndo() then
         self:updateStatus(_("Nothing to undo."))
@@ -257,8 +270,54 @@ function AwaleScreen:onUndo()
     if self:_isAITurn() then self:triggerAI() end
 end
 
+-- ---------------------------------------------------------------------------
+-- Suggest a move (1-player mode, on the human's turn)
+--
+-- The engine searches for the human's side at the Hard level (no noise,
+-- the same CPU-time budget), so a suggestion never takes longer than the
+-- AI's own Hard move. Deferred like the AI's move; the widget frames the
+-- pit without playing it, and the next move, undo or new game clears it.
+-- ---------------------------------------------------------------------------
+
+function AwaleScreen:canSuggest()
+    local b = self.board
+    return self:_players() == 1 and b.status == "playing" and not self.ai_pending
+        and b.turn == self:_humanSide() and #b:legalMoves() > 0
+end
+
+-- Drops the mark and any suggestion still being worked out.
+function AwaleScreen:clearSuggestion()
+    self._suggest_seq = (self._suggest_seq or 0) + 1
+    self.suggestion = nil
+    if self.board_widget then self.board_widget.suggestion = nil end
+end
+
+function AwaleScreen:onSuggest()
+    if not self:canSuggest() then return end
+    self:clearSuggestion()
+    local seq = self._suggest_seq
+    self:updateStatus(_("Thinking…"))
+    self:schedule(0.05, function()
+        if seq == self._suggest_seq then self:showSuggestion() end
+    end)
+end
+
+function AwaleScreen:findSuggestion()
+    return self.board:getAIMove("hard")
+end
+
+function AwaleScreen:showSuggestion()
+    local pit = self:canSuggest() and self:findSuggestion()
+    if pit then
+        self.suggestion = pit
+        self.board_widget.suggestion = pit
+    end
+    self:updateStatus()
+end
+
 function AwaleScreen:onNewGame()
     self:cancelScheduled()  -- an AI move still pending belongs to the old game
+    self:clearSuggestion()
     self.ai_pending = false
     self.board:reset()
     self.plugin:saveState(self:serializeState())
@@ -309,6 +368,8 @@ function AwaleScreen:_lastMoveText()
 end
 
 function AwaleScreen:updateStatus(msg)
+    -- Any move clears the suggestion first, so this lasts until the next one.
+    if not msg and self.suggestion then msg = _("Suggested move highlighted") end
     local status
     if msg then
         status = msg
@@ -359,6 +420,7 @@ function AwaleScreen:openPlayersMenu()
         },
         current_id = self:_players(),
         on_select  = function(id)
+            self:clearSuggestion()
             self.plugin:saveSetting("players", id)
             -- Store labels (You/AI vs South/North) change with the mode.
             self:buildLayout()

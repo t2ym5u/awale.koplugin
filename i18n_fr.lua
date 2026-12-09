@@ -29,4 +29,7 @@ return {
     ["Play as: %1"]                   = { fr = "Vous jouez : %1", es = "Juegas con: %1", de = "Du spielst: %1" },
     ["AI"]                            = { fr = "IA", es = "IA", de = "KI" },
     ["You"]                           = { fr = "Vous", es = "Tú", de = "Du" },
+    ["Suggest a move"] = { fr = "Suggérer un coup", es = "Sugerir una jugada", de = "Zug vorschlagen" },
+    ["Thinking…"] = { fr = "Réflexion…", es = "Pensando…", de = "Denke nach…" },
+    ["Suggested move highlighted"] = { fr = "Coup suggéré en surbrillance", es = "Jugada sugerida resaltada", de = "Vorgeschlagener Zug hervorgehoben" },
 }

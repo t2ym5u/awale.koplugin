@@ -35,6 +35,7 @@ local AwaleBoardWidget = InputContainer:extend{
     max_height   = 400,
     labels       = nil,     -- { south_label, north_label } written under each store
     playable     = nil,     -- function() -> set of tappable pits, or nil
+    suggestion   = nil,     -- pit marked by "Suggest a move", not played
     onPitAction  = nil,     -- function(pit)
 }
 
@@ -155,6 +156,12 @@ function AwaleBoardWidget:paintTo(bb, x, y)
         end
         if playable[i] then
             bb:paintBorder(px, py, pw, pht, thick + 1, C_INK, radius)
+            -- Suggested pit: a second frame inside the first.
+            if self.suggestion == i then
+                local inset = 2 * (thick + 1)
+                bb:paintBorder(px + inset, py + inset, pw - 2 * inset, pht - 2 * inset,
+                               thick + 1, C_INK, math.max(0, radius - inset))
+            end
         else
             bb:paintBorder(px, py, pw, pht, math.max(1, math.floor(thick / 2)), C_DIM, radius)
         end

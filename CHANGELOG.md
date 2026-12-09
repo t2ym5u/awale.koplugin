@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- "Suggest a move" in the menu, against the computer on your turn: the
+  engine looks for your best move at the Hard level (no longer than its own
+  Hard move) and frames that pit twice without playing it. The next move,
+  Undo or a new game clears it.
+
+### Changed
+- Picks up game-common 1.24.0: the shared Display setting (larger text,
+  thicker grid lines, landscape controls on the left), Records and Daily
+  Challenge solves, board zoom where cells are small.
+
+
 ## [1.0.13] - 2026-12-09
 
 ### Changed
